@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,8 +35,25 @@ jobs:
         working-directory: android
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload APK
+      - name: Upload APK (build artifact)
         uses: actions/upload-artifact@v4
         with:
           name: ground-scanner-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      # Also push the built APK straight into the repo (on its own branch)
+      # so it can be fetched with plain git, without needing access to the
+      # artifact-storage host.
+      - name: Publish APK to apk-builds branch
+        run: |
+          mkdir -p /tmp/apk-branch
+          cp android/app/build/outputs/apk/debug/app-debug.apk /tmp/apk-branch/ground-scanner-debug.apk
+          cd /tmp/apk-branch
+          git init -q
+          git checkout -q -b apk-builds
+          git config user.email "actions@github.com"
+          git config user.name "github-actions"
+          git add ground-scanner-debug.apk
+          git commit -q -m "APK build from ${{ github.sha }}"
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push -f origin apk-builds
