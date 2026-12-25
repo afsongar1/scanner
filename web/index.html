@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ground Scanner</title>
+<style>
+  :root {
+    --text: #f9fafb;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 24px;
+    min-height: 100vh;
+    background: #2563eb; /* same default as "zone_blue" */
+    color: var(--text);
+    transition: background-color 0.15s linear;
+  }
+  .status {
+    font-size: 14px;
+    opacity: 0.85;
+    text-align: center;
+    padding-bottom: 12px;
+  }
+  button, .minimal-btn {
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text);
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 28px;
+    padding: 14px 20px;
+    cursor: pointer;
+    width: 100%;
+    transition: background 0.15s ease;
+  }
+  button:hover { background: rgba(255,255,255,0.28); }
+  button:active { background: rgba(255,255,255,0.4); }
+
+  .circle-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 280px;
+  }
+  .circle {
+    width: 240px;
+    height: 240px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    border: 3px solid rgba(255,255,255,0.8);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    transition: box-shadow 0.15s ease;
+  }
+  .circle.pulse {
+    box-shadow: 0 0 0 10px rgba(255,255,255,0.25);
+  }
+  .percentage {
+    font-size: 56px;
+    font-weight: bold;
+  }
+  .raw {
+    font-size: 12px;
+    opacity: 0.65;
+    padding-top: 4px;
+  }
+
+  .live-mode {
+    font-size: 12px;
+    opacity: 0.7;
+    text-align: center;
+    padding-bottom: 20px;
+  }
+
+  .sensitivity-label {
+    font-size: 13px;
+    opacity: 0.85;
+    text-align: center;
+    width: 100%;
+  }
+  input[type="range"] {
+    width: 100%;
+    margin: 10px 0 16px;
+    accent-color: var(--text);
+  }
+
+  .row {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+  }
+  .row > button { flex: 1; }
+
+  .wrap-full {
+    width: 100%;
+    max-width: 420px;
+  }
+
+  dialog {
+    border: none;
+    border-radius: 16px;
+    padding: 24px;
+    max-width: 320px;
+    font-family: inherit;
+  }
+  dialog::backdrop { background: rgba(0,0,0,0.5); }
+  dialog h3 { margin-top: 0; }
+  dialog button {
+    background: #2563eb;
+    border: none;
+    color: white;
+    margin-top: 12px;
+  }
+
+  .unsupported {
+    max-width: 480px;
+    background: rgba(0,0,0,0.25);
+    border-radius: 12px;
+    padding: 20px;
+    line-height: 1.5;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap-full">
+  <div class="status" id="statusText">Not connected</div>
+  <button id="connectButton">Connect to scanner</button>
+
+  <div id="unsupportedBox" class="unsupported" style="display:none; margin-top:16px;">
+    Your browser doesn't support the Web Serial API needed to talk to the
+    HC-05 module. Please open this page in a recent desktop version of
+    <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong>.
+  </div>
+</div>
+
+<div class="circle-wrap">
+  <div class="circle" id="zoneCircle">
+    <div class="percentage" id="levelLabel">0%</div>
+    <div class="raw" id="rawValueText">raw: 0</div>
+  </div>
+</div>
+
+<div class="live-mode" id="liveModeText">Live mode on &middot; click the circle to pause</div>
+
+<div class="wrap-full">
+  <div class="sensitivity-label" id="sensitivityLabel">Sensitivity&nbsp;&nbsp;50%</div>
+  <input type="range" id="sensitivitySlider" min="1" max="100" value="50">
+
+  <div class="row" style="margin-bottom:10px;">
+    <button id="calibrateButton">Recalibrate</button>
+    <button id="logButton">Start logging</button>
+  </div>
+
+  <button id="aboutButton">About</button>
+</div>
+
+<dialog id="aboutDialog">
+  <h3>About</h3>
+  <p>
+    Built by Hadi Falat<br>
+    09148833700<br>
+    Hadi.falat@Gmail.com
+  </p>
+  <button id="aboutCloseButton">OK</button>
+</dialog>
+
+<audio id="beepSound" preload="auto"></audio>
+
+<script>
+/*
+ * Ground Scanner - web version.
+ *
+ * Connects to the HC-05 Bluetooth module (paired as a classic serial
+ * port by the OS) using the Web Serial API - only supported in
+ * Chromium-based desktop browsers (Chrome, Edge), not Firefox/Safari,
+ * and not on most mobile browsers.
+ *
+ * Expected protocol from the Arduino, one line at a time:
+ *   V:<signed int>   (raw deviation from the calibrated baseline)
+ *
+ * This mirrors the Android app's logic 1:1 (same smooth color
+ * gradient, same sensitivity scaling), except a laptop has no vibration
+ * motor, so "near/large object" is signaled with a pulsing glow +
+ * a short beep instead of a vibration.
+ */
+
+const statusText = document.getElementById('statusText');
+const connectButton = document.getElementById('connectButton');
+const unsupportedBox = document.getElementById('unsupportedBox');
+const zoneCircle = document.getElementById('zoneCircle');
+const levelLabel = document.getElementById('levelLabel');
+const rawValueText = document.getElementById('rawValueText');
+const liveModeText = document.getElementById('liveModeText');
+const sensitivityLabel = document.getElementById('sensitivityLabel');
+const sensitivitySlider = document.getElementById('sensitivitySlider');
+const calibrateButton = document.getElementById('calibrateButton');
+const logButton = document.getElementById('logButton');
+const aboutButton = document.getElementById('aboutButton');
+const aboutDialog = document.getElementById('aboutDialog');
+const aboutCloseButton = document.getElementById('aboutCloseButton');
+
+// Same tuning constants as the Android app - keep them in sync if you
+// adjust one side.
+const BASE_MAX_DEVIATION = 150;
+const VIBRATE_THRESHOLD_FRACTION = 0.75; // when to pulse/beep ("near")
+
+let port = null;
+let reader = null;
+let keepReading = false;
+let liveMode = true;
+let sensitivity = parseInt(localStorage.getItem('gs_sensitivity') || '50', 10);
+let isLogging = false;
+let logRows = [];
+let lastPulseTime = 0;
+
+sensitivitySlider.value = sensitivity;
+sensitivityLabel.textContent = `Sensitivity  ${sensitivity}%`;
+
+sensitivitySlider.addEventListener('input', () => {
+  sensitivity = parseInt(sensitivitySlider.value, 10);
+  sensitivityLabel.textContent = `Sensitivity  ${sensitivity}%`;
+  localStorage.setItem('gs_sensitivity', String(sensitivity));
+});
+
+// --- Web Serial support check ---
+if (!('serial' in navigator)) {
+  unsupportedBox.style.display = 'block';
+  connectButton.disabled = true;
+  connectButton.textContent = 'Web Serial not supported';
+}
+
+connectButton.addEventListener('click', async () => {
+  if (port) {
+    await disconnect();
+    return;
+  }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 9600 });
+    statusText.textContent = 'Connected';
+    connectButton.textContent = 'Disconnect';
+    startReading();
+  } catch (err) {
+    statusText.textContent = `Connection failed: ${err.message}`;
+  }
+});
+
+async function startReading() {
+  keepReading = true;
+  const textDecoder = new TextDecoderStream();
+  const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+  reader = textDecoder.readable.getReader();
+
+  let buffer = '';
+  try {
+    while (keepReading) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) {
+        buffer += value;
+        let newlineIndex;
+        while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, newlineIndex).trim();
+          buffer = buffer.slice(newlineIndex + 1);
+          handleLine(line);
+        }
+      }
+    }
+  } catch (err) {
+    statusText.textContent = `Disconnected: ${err.message}`;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+function handleLine(line) {
+  if (!liveMode) return;
+  if (!line.startsWith('V:')) return;
+  const raw = parseInt(line.substring(2).trim(), 10);
+  if (Number.isNaN(raw)) return;
+
+  updateUi(raw);
+
+  if (isLogging) {
+    logRows.push(`${Date.now()},${raw},${sensitivity}`);
+  }
+}
+
+function updateUi(raw) {
+  const scaleFactor = sensitivity / 50;
+  const maxDeviation = BASE_MAX_DEVIATION / scaleFactor;
+  const magnitude = Math.abs(raw);
+  const normalized = Math.min(1, Math.max(0, magnitude / maxDeviation));
+
+  const color = colorForFraction(normalized);
+  document.body.style.backgroundColor = color;
+
+  levelLabel.textContent = `${Math.round(normalized * 100)}%`;
+  rawValueText.textContent = `raw: ${raw}`;
+
+  if (normalized >= VIBRATE_THRESHOLD_FRACTION) {
+    pulse();
+  }
+}
+
+function colorForFraction(fraction) {
+  const blue = [37, 99, 235];
+  const yellow = [234, 179, 8];
+  const orange = [249, 115, 22];
+  const red = [220, 38, 38];
+
+  let a, b, t;
+  if (fraction <= 0.33) {
+    a = blue; b = yellow; t = fraction / 0.33;
+  } else if (fraction <= 0.66) {
+    a = yellow; b = orange; t = (fraction - 0.33) / 0.33;
+  } else {
+    a = orange; b = red; t = Math.min(1, (fraction - 0.66) / 0.34);
+  }
+  const r = Math.round(a[0] + (b[0] - a[0]) * t);
+  const g = Math.round(a[1] + (b[1] - a[1]) * t);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+  return `rgb(${r}, ${g}, ${bl})`;
+}
+
+function pulse() {
+  const now = Date.now();
+  if (now - lastPulseTime < 500) return;
+  lastPulseTime = now;
+
+  zoneCircle.classList.add('pulse');
+  setTimeout(() => zoneCircle.classList.remove('pulse'), 150);
+  beep();
+}
+
+// Short beep using the Web Audio API (no sound file needed).
+let audioCtx = null;
+function beep() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = 880;
+    gain.gain.value = 0.08;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.12);
+  } catch (e) { /* ignore */ }
+}
+
+zoneCircle.addEventListener('click', () => {
+  liveMode = !liveMode;
+  liveModeText.textContent = liveMode
+    ? 'Live mode on · click the circle to pause'
+    : 'Paused · click the circle to resume';
+});
+
+calibrateButton.addEventListener('click', async () => {
+  if (!port || !port.writable) return;
+  const writer = port.writable.getWriter();
+  await writer.write(new TextEncoder().encode('C'));
+  writer.releaseLock();
+});
+
+logButton.addEventListener('click', () => {
+  if (!isLogging) {
+    isLogging = true;
+    logRows = ['timestamp_ms,raw_deviation,sensitivity_percent'];
+    logButton.textContent = 'Stop logging';
+  } else {
+    isLogging = false;
+    logButton.textContent = 'Start logging';
+    downloadLog();
+  }
+});
+
+function downloadLog() {
+  const blob = new Blob([logRows.join('\n')], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  a.href = url;
+  a.download = `scan_log_${stamp}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+aboutButton.addEventListener('click', () => aboutDialog.showModal());
+aboutCloseButton.addEventListener('click', () => aboutDialog.close());
+
+async function disconnect() {
+  keepReading = false;
+  try {
+    if (reader) await reader.cancel();
+  } catch (e) { /* ignore */ }
+  try {
+    if (port) await port.close();
+  } catch (e) { /* ignore */ }
+  port = null;
+  statusText.textContent = 'Not connected';
+  connectButton.textContent = 'Connect to scanner';
+}
+</script>
+</body>
+</html>
