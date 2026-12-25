@@ -20,6 +20,18 @@
     - SYNC is only used when syncing multiple sensors together; leave
       it unconnected for a single-sensor setup.
 
+  HC-05 is now wired to a SOFTWARE serial port (pins D2/D3) instead of
+  the hardware Serial (D0/D1). This means you no longer need to
+  disconnect the Bluetooth wires every time you upload new code - the
+  USB programming serial (D0/D1) is now completely free. USB debug
+  prints (Serial.println) still work as before, separately, over USB.
+
+  Note: using SoftwareSerial does NOT remove the need for the voltage
+  divider on HC-05's RXD pin - that is a physical electrical
+  protection (HC-05's RX pin is only 3.3V tolerant, the Nano's output
+  pins are 5V), and no code can substitute for it. It just moves which
+  two pins need the divider.
+
   Wiring:
     EMS-100 OUT     -> Arduino A0
     EMS-100 REF OUT -> Arduino A1
@@ -29,10 +41,10 @@
 
     HC-05 VCC   -> Arduino 5V
     HC-05 GND   -> Arduino GND
-    HC-05 TXD   -> Arduino D0 (RX)
-    HC-05 RXD   -> Arduino D1 (TX)  -- through a voltage divider
-                   (e.g. 1k + 2k resistors) because HC-05's RX pin is
-                   only 3.3V tolerant, while the Nano's TX is 5V.
+    HC-05 TXD   -> Arduino D2 (SoftwareSerial RX)
+    HC-05 RXD   -> Arduino D3 (SoftwareSerial TX) -- through a voltage
+                   divider (e.g. 1k + 2k resistors), same reason as
+                   before, just on D3 now instead of D1.
 
   Protocol sent over Bluetooth (one line per sample, ~20 samples/sec):
     V:<signed int>\n
@@ -47,6 +59,12 @@
   'C' over Bluetooth at any time (the app's "Recalibrate" button does
   this) to recalibrate on demand.
 */
+
+#include <SoftwareSerial.h>
+
+const int BT_RX_PIN = 2;  // to HC-05 TXD
+const int BT_TX_PIN = 3;  // to HC-05 RXD (through the voltage divider)
+SoftwareSerial bluetooth(BT_RX_PIN, BT_TX_PIN);
 
 const int SENSOR_OUT_PIN = A0;
 const int SENSOR_REF_PIN = A1;
@@ -81,7 +99,8 @@ void calibrateBaseline() {
 }
 
 void setup() {
-  Serial.begin(9600);     // match your HC-05's configured baud rate
+  Serial.begin(9600);      // USB, for debugging from your computer
+  bluetooth.begin(9600);   // match your HC-05's configured baud rate
   pinMode(SENSOR_OUT_PIN, INPUT);
   pinMode(SENSOR_REF_PIN, INPUT);
 
@@ -92,11 +111,11 @@ void setup() {
 
 void loop() {
   // Let the app request a fresh calibration at any time.
-  if (Serial.available() > 0) {
-    char c = Serial.read();
+  if (bluetooth.available() > 0) {
+    char c = bluetooth.read();
     if (c == 'C' || c == 'c') {
       calibrateBaseline();
-      Serial.println("CAL_OK");
+      bluetooth.println("CAL_OK");
     }
   }
 
@@ -107,7 +126,7 @@ void loop() {
     float deviation = readDifference() - baseline;
     smoothedDeviation = SMOOTHING * smoothedDeviation + (1 - SMOOTHING) * deviation;
 
-    Serial.print("V:");
-    Serial.println((int)smoothedDeviation);
+    bluetooth.print("V:");
+    bluetooth.println((int)smoothedDeviation);
   }
 }
