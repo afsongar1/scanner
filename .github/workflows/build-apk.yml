@@ -18,8 +18,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # ubuntu-latest GitHub runners already ship a full Android SDK
+      # (cmdline-tools, platform-tools, platforms, build-tools) with
+      # licenses pre-accepted, so no separate SDK-install action is
+      # needed - we just point Gradle at it.
+      - name: Point Gradle at the pre-installed Android SDK
+        run: echo "sdk.dir=$ANDROID_HOME" > android/local.properties
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
