@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A soft "glass" circle that sits on top of the full-screen color
+     background: translucent white fill + a thin bright ring, so the
+     percentage reads clearly on any hue from blue to red. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="#33FFFFFF" />
+    <stroke android:width="3dp" android:color="#CCFFFFFF" />
+</shape>

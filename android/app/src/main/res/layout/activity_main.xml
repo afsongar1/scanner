@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootLayout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/zone_blue"
+    android:padding="24dp"
+    android:gravity="center_horizontal">
+
+    <TextView
+        android:id="@+id/statusText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Not connected"
+        android:textColor="@color/text_light"
+        android:textSize="14sp"
+        android:gravity="center"
+        android:alpha="0.85"
+        android:paddingBottom="12dp" />
+
+    <Button
+        android:id="@+id/connectButton"
+        style="@style/MinimalButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Connect to HC-05" />
+
+    <!-- Fills remaining space so the circle is vertically centered -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <!-- Big color-matched circle with the live percentage -->
+        <FrameLayout
+            android:layout_width="240dp"
+            android:layout_height="240dp">
+
+            <View
+                android:id="@+id/zoneCircle"
+                android:layout_width="240dp"
+                android:layout_height="240dp"
+                android:background="@drawable/circle_indicator" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:orientation="vertical"
+                android:gravity="center">
+
+                <TextView
+                    android:id="@+id/levelLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0%"
+                    android:textColor="@color/text_light"
+                    android:textSize="56sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/rawValueText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="raw: 0"
+                    android:textColor="@color/text_light"
+                    android:alpha="0.65"
+                    android:textSize="12sp"
+                    android:paddingTop="4dp" />
+            </LinearLayout>
+        </FrameLayout>
+
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/liveModeText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Live mode on · triple-tap the circle to pause"
+        android:textColor="@color/text_light"
+        android:alpha="0.7"
+        android:gravity="center"
+        android:textSize="12sp"
+        android:paddingBottom="20dp" />
+
+    <TextView
+        android:id="@+id/sensitivityLabel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Sensitivity  50%"
+        android:textColor="@color/text_light"
+        android:alpha="0.85"
+        android:gravity="center"
+        android:textSize="13sp" />
+
+    <SeekBar
+        android:id="@+id/sensitivitySeekBar"
+        style="@style/MinimalSeekBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:max="100"
+        android:progress="50" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="16dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/calibrateButton"
+            style="@style/MinimalButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Recalibrate" />
+
+        <Space
+            android:layout_width="10dp"
+            android:layout_height="1dp" />
+
+        <Button
+            android:id="@+id/logButton"
+            style="@style/MinimalButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Start logging" />
+    </LinearLayout>
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="10dp" />
+
+    <Button
+        android:id="@+id/aboutButton"
+        style="@style/MinimalButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="About" />
+
+</LinearLayout>

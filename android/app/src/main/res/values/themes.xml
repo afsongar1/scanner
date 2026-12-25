@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.GroundScanner" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/background_dark</item>
+        <item name="colorPrimary">@color/zone_blue</item>
+    </style>
+
+    <!-- Flat, minimal, borderless-looking button used everywhere in the app. -->
+    <style name="MinimalButton" parent="Widget.AppCompat.Button">
+        <item name="android:background">@drawable/button_minimal</item>
+        <item name="android:textColor">@color/text_light</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingBottom">14dp</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <!-- Thin, flat seek bar that matches the minimal look. -->
+    <style name="MinimalSeekBar" parent="Widget.AppCompat.SeekBar">
+        <item name="android:progressTint">@color/text_light</item>
+        <item name="android:progressBackgroundTint">#40FFFFFF</item>
+        <item name="android:thumbTint">@color/text_light</item>
+    </style>
+</resources>

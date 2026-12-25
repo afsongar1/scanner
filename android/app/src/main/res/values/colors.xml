@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="zone_blue">#2563EB</color>
+    <color name="zone_yellow">#EAB308</color>
+    <color name="zone_orange">#F97316</color>
+    <color name="zone_red">#DC2626</color>
+    <color name="background_dark">#111827</color>
+    <color name="text_light">#F9FAFB</color>
+</resources>
